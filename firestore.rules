@@ -15,12 +15,20 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == '1VjmzNNpdlU3NhZ6DziM16Zwiyr1';
     }
 
+    // A new account can only save once it has confirmed its email address (the link in the email it gets
+    // at sign-up). Accounts from before that was asked are left alone: they have a profile record, and
+    // only a confirmed account can make one (see profile below).
+    function mayWrite(uid) {
+      return isOwner(uid) && (request.auth.token.email_verified == true
+        || exists(/databases/$(database)/documents/users/$(uid)/profile/main));
+    }
+
     match /users/{uid}/{collection}/{docId} {
       allow read, delete: if isOwner(uid)
         && collection in ['children', 'activities', 'goals', 'photos', 'profile'];
 
       // 'goals' only held goals parents once added themselves; it can still be read and cleared.
-      allow create, update: if isOwner(uid)
+      allow create, update: if mayWrite(uid)
         && collection in ['children', 'activities', 'photos']
         && request.resource.data.size() <= 20
         && (collection != 'photos' || request.resource.data.data.size() <= 400000);
@@ -28,14 +36,18 @@ service cloud.firestore {
 
     // One small record per account for /admin/: email, sign-up date, the last day the app was opened,
     // and 'seen': the ids of the admin messages this account has seen.
-    match /users/{uid}/profile/{docId} {
-      allow create, update: if isOwner(uid) && docId == 'main'
+    function validProfile(docId) {
+      return docId == 'main'
         && request.resource.data.keys().hasOnly(['email', 'createdAt', 'lastSeen', 'seen'])
         && request.resource.data.keys().hasAll(['email', 'createdAt', 'lastSeen'])
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.createdAt is number
         && request.resource.data.lastSeen is number
         && (!('seen' in request.resource.data) || (request.resource.data.seen is list && request.resource.data.seen.size() <= 1000));
+    }
+    match /users/{uid}/profile/{docId} {
+      allow create: if isOwner(uid) && request.auth.token.email_verified == true && validProfile(docId);
+      allow update: if isOwner(uid) && validProfile(docId);
     }
 
     // Admin messages: the admin reads and writes everything; a signed-in user reads only what has started.
