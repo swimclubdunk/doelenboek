@@ -769,6 +769,8 @@ body.auth-screen::before { content: ""; position: fixed; inset: 0; z-index: -1; 
 /* the seal centred on its own row in the header brown, the welcome left-aligned and a little smaller below it */
 .auth-title { display: grid; justify-items: start; gap: 18px; font-size: 1.5rem; }
 .auth-logo { justify-self: center; width: 112px; height: 112px; background: var(--chrome); -webkit-mask: url(logo.png) center / contain no-repeat; mask: url(logo.png) center / contain no-repeat; }
+:root[data-theme="dark"] .auth-logo { background: var(--accent); }   /* the header brown disappears on a dark card: the button tone there */
+.auth .lede b { color: var(--fg); overflow-wrap: anywhere; }   /* the address the confirmation email went to; a long one wraps */
 .auth-lang { position: absolute; top: 12px; right: 12px; }
 .auth-screen .auth { box-shadow: 0 20px 60px rgb(30 20 12 / .35); }
 .auth form { display: grid; gap: 14px; width: min(100%, 340px); justify-self: center; }   /* fields and button about two thirds of the card, centred */
@@ -786,7 +788,9 @@ body.auth-screen::before { content: ""; position: fixed; inset: 0; z-index: -1; 
 .auth .info { color: var(--ok); font-size: .9rem; }
 .auth-links { display: grid; justify-items: start; gap: 8px; width: min(100%, 340px); justify-self: center; }   /* stacked, starting at the left edge of the fields above */
 .auth-links .bi { justify-items: start; }   /* the shorter language starts at the left edge too, not centred in the longer one's width */
+.auth-links .linkish { text-align: left; }   /* a long one that wraps on a phone keeps the left edge on its second line */
 .linkish { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 700; font-size: .88rem; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.auth .linkish:disabled { color: var(--muted); text-decoration: none; cursor: default; font-weight: 400; }   /* "send again" while it has to wait */
 .auth .privacy { color: var(--muted); font-size: .8rem; border-top: 1px solid var(--line); padding-top: 12px; }
 /* the privacy statement link in the card's bottom-left corner, under a thin line */
 .auth-privacy { color: var(--muted); font-weight: 400; font-size: inherit; }

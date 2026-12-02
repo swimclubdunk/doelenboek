@@ -787,6 +787,8 @@ body.auth-screen::before { content: ""; position: fixed; inset: 0; z-index: -1; 
 /* the seal centred on its own row in the header brown, the welcome left-aligned and a little smaller below it */
 .auth-title { display: grid; justify-items: start; gap: 18px; font-size: 1.5rem; }
 .auth-logo { justify-self: center; width: 112px; height: 112px; background: var(--chrome); -webkit-mask: url(logo.png) center / contain no-repeat; mask: url(logo.png) center / contain no-repeat; }
+:root[data-theme="dark"] .auth-logo { background: var(--accent); }   /* the header brown disappears on a dark card: the button tone there */
+.auth .lede b { color: var(--fg); overflow-wrap: anywhere; }   /* the address the confirmation email went to; a long one wraps */
 .auth-lang { position: absolute; top: 12px; right: 12px; }
 .auth-screen .auth { box-shadow: 0 20px 60px rgb(30 20 12 / .35); }
 .auth form { display: grid; gap: 14px; width: min(100%, 340px); justify-self: center; }   /* fields and button about two thirds of the card, centred */
@@ -804,7 +806,9 @@ body.auth-screen::before { content: ""; position: fixed; inset: 0; z-index: -1; 
 .auth .info { color: var(--ok); font-size: .9rem; }
 .auth-links { display: grid; justify-items: start; gap: 8px; width: min(100%, 340px); justify-self: center; }   /* stacked, starting at the left edge of the fields above */
 .auth-links .bi { justify-items: start; }   /* the shorter language starts at the left edge too, not centred in the longer one's width */
+.auth-links .linkish { text-align: left; }   /* a long one that wraps on a phone keeps the left edge on its second line */
 .linkish { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 700; font-size: .88rem; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.auth .linkish:disabled { color: var(--muted); text-decoration: none; cursor: default; font-weight: 400; }   /* "send again" while it has to wait */
 .auth .privacy { color: var(--muted); font-size: .8rem; border-top: 1px solid var(--line); padding-top: 12px; }
 /* the privacy statement link in the card's bottom-left corner, under a thin line */
 .auth-privacy { color: var(--muted); font-weight: 400; font-size: inherit; }
@@ -14298,7 +14302,13 @@ const T = {
     auth_h: 'Welkom bij Doelenboek', show_pw: 'Wachtwoord tonen', hide_pw: 'Wachtwoord verbergen',
     about_h: 'Wat is Doelenboek?',
     about_p: 'Het is een platform voor ouders die in Vlaanderen thuisonderwijs geven. Je noteert de activiteiten die je tijdens de lessen deed, en koppelt ze aan de minimumdoelen voor het leerjaar van je kind. Zo zie je per kind makkelijk welke doelen je thuisonderwijs al behandeld heeft en welke nog moeten. De site maakt het opvolgen van de vooruitgang en het rapporteren eenvoudig. En het is helemaal gratis, gedragen door donaties.',
-    signup_h: 'Account aanmaken', signup_p: 'Je e-mailadres is je gebruikersnaam. Er wordt geen code of bevestiging gemaild.',
+    signup_h: 'Account aanmaken', signup_p: 'Je e-mailadres is je gebruikersnaam. Je krijgt een e-mail met een link om je adres te bevestigen.',
+    verify_h: 'Bevestig je e-mailadres',
+    verify_p: e => `We hebben een e-mail gestuurd naar <b>${e}</b>. Klik op de link in die e-mail. Daarna ga je hier vanzelf verder.`,
+    verify_go: 'Verdergaan', verify_hint: 'Niets ontvangen? Kijk ook bij je spam.',
+    verify_resend: 'E-mail opnieuw versturen', verify_resend_wait: s => `E-mail opnieuw versturen (kan weer over ${s} s)`,
+    verify_resent: 'De e-mail is opnieuw verstuurd.', verify_not_yet: 'Je adres is nog niet bevestigd. Klik eerst op de link in de e-mail.',
+    verify_wrong: 'Verkeerd adres? Opnieuw beginnen',
     reset_h: 'Wachtwoord opnieuw instellen', reset_p: 'Vul je e-mailadres in. Je krijgt een e-mail met een link om een nieuw wachtwoord te kiezen.',
     email: 'E-mailadres', password: 'Wachtwoord', password2: 'Herhaal wachtwoord', pw_hint: 'Minstens 8 tekens.',
     login: 'Inloggen', signup: 'Account aanmaken', reset_btn: 'Link versturen',
@@ -14418,7 +14428,13 @@ const T = {
     auth_h: 'Welcome to Doelenboek', show_pw: 'Show password', hide_pw: 'Hide password',
     about_h: 'What is Doelenboek?',
     about_p: "It's a platform for homeschooling parents in Flanders. It lets you log activities you've done during lessons, which you can then link to the required minimum goals for your child's school year. You can then easily see, per child, which requirements your homeschooling has already covered, and which you still need to do. The site facilitates progress tracking and reporting. And it's completely free, supported by donations.",
-    signup_h: 'Create account', signup_p: 'Your email address is your username. No code or confirmation is emailed.',
+    signup_h: 'Create account', signup_p: "Your email address is your username. You'll get an email with a link to confirm your address.",
+    verify_h: 'Confirm your email address',
+    verify_p: e => `We've sent an email to <b>${e}</b>. Click the link in that email. You'll then continue here automatically.`,
+    verify_go: 'Continue', verify_hint: 'Nothing received? Check your spam folder too.',
+    verify_resend: 'Send the email again', verify_resend_wait: s => `Send the email again (possible in ${s} s)`,
+    verify_resent: 'The email has been sent again.', verify_not_yet: "Your address isn't confirmed yet. Click the link in the email first.",
+    verify_wrong: 'Wrong address? Start again',
     reset_h: 'Reset password', reset_p: "Enter your email address. You'll get an email with a link to choose a new password.",
     email: 'Email address', password: 'Password', password2: 'Repeat password', pw_hint: 'At least 8 characters.',
     login: 'Log in', signup: 'Create account', reset_btn: 'Send link',
@@ -16143,6 +16159,9 @@ main.addEventListener('click', e => {
     case 'delete-activity': return deleteActivity(id);
     case 'remove-examples': return removeExamples();
     case 'photo': return openLightbox(id, Number(b.dataset.i) || 0);
+    case 'verify-resend': return resendConfirmEmail(b);
+    case 'verify-restart': return restartSignup(b);
+    case 'verify-logout': return logout();
     case 'auth-view': ui_auth.view = b.dataset.v; ui_auth.err = ''; ui_auth.msg = ''; render(); $('#au-email')?.focus(); return;
     case 'migrate': return migrateLocal(b);
     case 'migrate-skip': return markMigrated();
@@ -16196,7 +16215,10 @@ main.addEventListener('focusin', e => {
   const gc = e.target.closest('.goal-chip'); if (gc) showGoalPeek(gc);
 });
 main.addEventListener('focusout', e => { if (e.target.closest('.thumb, .goal-chip')) hidePeek(); });
-main.addEventListener('submit', e => { if (e.target.id === 'auth-form') { e.preventDefault(); submitAuth(e.target); } });
+main.addEventListener('submit', e => {
+  if (e.target.id === 'auth-form') { e.preventDefault(); submitAuth(e.target); }
+  if (e.target.id === 'verify-form') { e.preventDefault(); continueConfirmed(e.target); }
+});
 main.addEventListener('input', e => {
   if (e.target.id === 'au-email') ui_auth.email = e.target.value;
   if (e.target.id === 'goal-search') { ui.goalSearch = e.target.value; scheduleRender(); }
@@ -16278,7 +16300,10 @@ $('.tabs').addEventListener('click', e => {
    Firestore rules only let that account read or write it. firestoreStore() exposes the same small
    interface as the Claude-hosted store, so the rest of the app runs unchanged in mode 'db'. */
 let fb = null, fbUser = null, unsubs = [];
-const ui_auth = { view: 'login', email: '', msg: '', err: '' };
+/* msg, err: what the card says, as the key of a text, so it is shown in the language of the moment;
+   via: the form that is signing someone in right now ('signup' or 'login'); fresh: the account on the confirm
+   screen was made just now, on this screen; wait: the seconds until the confirmation email can be asked again */
+const ui_auth = { view: 'login', email: '', msg: '', err: '', via: '', fresh: false, wait: 0 };
 
 async function startFirebase() {
   try {
@@ -16291,9 +16316,9 @@ async function startFirebase() {
     catch (e) { fs = fsM.getFirestore(app); }
     if (emu) { authM.connectAuthEmulator(auth, emu.auth, { disableWarnings: true }); fsM.connectFirestoreEmulator(fs, emu.host, emu.port); }
     fb = { auth, fs, A: authM, F: fsM };
-    authM.onAuthStateChanged(auth, user => { if (user) enterAccount(user); else leaveAccount(); });
+    authM.onAuthStateChanged(auth, user => { if (user) admit(user); else leaveAccount(); });
   } catch (e) {
-    mode = 'auth'; ui_auth.err = t('sdk_fail'); render();
+    mode = 'auth'; ui_auth.err = 'sdk_fail'; render();
   }
 }
 function fbErr(e) {
@@ -16359,8 +16384,114 @@ function leaveAccount() {
   msgQueue = null; if (msgDlg.open) msgDlg.close();
   $('#admin-link').hidden = true;
   resetData(); closeDialog();
+  if (ui_auth.view === 'verify') { ui_auth.view = 'login'; ui_auth.err = ''; ui_auth.msg = ''; }   // logged out (in another tab, perhaps): nobody left to confirm for
   mode = 'auth'; render();
 }
+/* ---------- confirming the email address ----------
+   A new account first clicks the link in the email it gets at sign-up. Until then it stays on the confirm
+   screen, and firestore.rules refuses what it tries to save. Accounts from before this was asked are let in
+   as they are: they have a profile record (writeProfile below), which only a confirmed account can make. */
+async function admit(user) {
+  if (fbUser && fbUser.uid === user.uid) return;
+  const via = ui_auth.via; ui_auth.via = '';
+  const still = () => fb.auth.currentUser === user;   // nobody logged out while an answer was awaited
+  if (user.emailVerified) await freshToken(user);
+  else if (via === 'signup' || !await fromBefore(user)) {
+    if (!still()) return;
+    ui_auth.view = 'verify'; ui_auth.email = user.email || ''; ui_auth.err = ''; ui_auth.msg = ''; ui_auth.wait = 0;
+    ui_auth.fresh = via === 'signup';
+    mode = 'auth'; render();
+    watchConfirm();
+    // "Too many" after logging in again and again: the earlier emails are in the mailbox, so nothing is said unasked.
+    if (via) sendConfirmEmail(user).catch(e => { if (!/too-many-requests/.test((e && e.code) || '')) { ui_auth.err = authErrKey(e); render(); } });
+    return;
+  }
+  if (still()) enterAccount(user);
+}
+/* What this browser remembers of the record is asked first, so that opening the app does not wait for the
+   connection (and works without one). */
+async function fromBefore(user) {
+  const { F, fs } = fb, ref = F.doc(fs, 'users', user.uid, 'profile', 'main');
+  try { if ((await F.getDocFromCache(ref)).exists()) return true; } catch (e) {}
+  try { return (await F.getDoc(ref)).exists(); } catch (e) { return false; }
+}
+/* While the confirm screen is up, the app looks whether the link has been clicked: every few seconds, and
+   at once when the parent comes back to this window (from their mailbox, most likely). The same clock
+   counts down the wait of "E-mail opnieuw versturen". */
+let confirmWatch = 0;
+const lookConfirmed = () => { if (!document.hidden) checkConfirmed().catch(() => {}); };
+function watchConfirm() {
+  clearInterval(confirmWatch);
+  let n = 0;
+  confirmWatch = setInterval(() => {
+    if (mode !== 'auth' || ui_auth.view !== 'verify') return clearInterval(confirmWatch);
+    if (ui_auth.wait > 0) {
+      ui_auth.wait--;
+      const b = $('#verify-resend'); if (b) { b.disabled = ui_auth.wait > 0; b.innerHTML = resendLabel(); }
+    }
+    if (++n % 5 === 0) lookConfirmed();
+  }, 1000);
+}
+window.addEventListener('focus', lookConfirmed);
+document.addEventListener('visibilitychange', lookConfirmed);
+/* The email comes in the language of the screen, and the page shown after the click links back to the app.
+   Firebase refuses that way back for an address that is not on its list of authorized domains; the email
+   matters more, so then it goes out without. */
+async function sendConfirmEmail(user) {
+  fb.auth.languageCode = lang;
+  try { await fb.A.sendEmailVerification(user, { url: location.origin + location.pathname }); }
+  catch (e) {
+    if (/too-many-requests|network-request-failed/.test((e && e.code) || '')) throw e;
+    await fb.A.sendEmailVerification(user);
+  }
+}
+/* "E-mail opnieuw versturen": once a minute at most. */
+const RESEND_WAIT = 60;
+const resendLabel = () => ui_auth.wait > 0 ? bt('verify_resend_wait', ui_auth.wait) : bt('verify_resend');
+async function resendConfirmEmail(btn) {
+  const user = fb.auth.currentUser; if (!user) return;
+  btn.disabled = true;
+  ui_auth.err = ''; ui_auth.msg = '';
+  try { await sendConfirmEmail(user); ui_auth.msg = 'verify_resent'; ui_auth.wait = RESEND_WAIT; }
+  catch (e) { ui_auth.err = authErrKey(e); }
+  if (ui_auth.view === 'verify') render();
+}
+/* "Verkeerd adres? Opnieuw beginnen": the account just made with the mistyped address is removed again.
+   When that fails (Firebase only removes an account shortly after its login, or there is no connection) the
+   account stays behind, unconfirmed and of no use to anyone, and the parent starts again all the same. */
+async function restartSignup(btn) {
+  const { A, auth } = fb, user = auth.currentUser; if (!user) return;
+  btn.disabled = true;
+  try { await A.deleteUser(user); } catch (e) { await A.signOut(auth).catch(() => {}); }
+  ui_auth.view = 'signup'; ui_auth.err = ''; ui_auth.msg = ''; render(); $('#au-email')?.focus();
+}
+/* The rules read 'confirmed' from the account's token, and a token from before the link was clicked keeps
+   saying 'not confirmed' for up to an hour. So a confirmed account whose token does not say so gets a new one. */
+async function freshToken(user) {
+  try { if (!(await fb.A.getIdTokenResult(user)).claims.email_verified) await fb.A.getIdToken(user, true); }
+  catch (e) { console.warn('doelenboek: token not renewed', e && e.code); }
+}
+/* Has the link been clicked? Then on into the app. */
+async function checkConfirmed() {
+  if (ui_auth.view !== 'verify') return false;
+  const { A, auth } = fb, user = auth.currentUser;
+  if (!user) return false;
+  await A.reload(user);
+  if (!user.emailVerified) return false;
+  await freshToken(user);
+  if (auth.currentUser === user && ui_auth.view === 'verify') { ui_auth.view = 'login'; enterAccount(user); }
+  return true;
+}
+/* The "Verdergaan" button of the confirm screen. */
+async function continueConfirmed(form) {
+  const btn = form.querySelector('[type=submit]');
+  btn.disabled = true;
+  let err = '';
+  try { if (!await checkConfirmed()) err = 'verify_not_yet'; } catch (e) { err = authErrKey(e); }
+  if (ui_auth.view !== 'verify') return;
+  ui_auth.err = err; ui_auth.msg = ''; render();
+}
+
 /* The small users/{uid}/profile/main record the /admin/ page counts with: email, sign-up date and the
    last day this account opened the app. Written at most once a day; a failure never bothers the user. */
 async function writeProfile(user) {
@@ -16375,9 +16506,28 @@ async function writeProfile(user) {
   } catch (e) { console.warn('doelenboek: profile not saved', e && e.code); }
 }
 
-/* login / sign-up / reset screen */
+/* login / sign-up / reset screen, and the confirm screen of a new account */
 function authView() {
   const v = ui_auth.view;
+  const langs = ['nl', 'en'].map(l => `<button type="button" data-lang="${l}" aria-pressed="${l === lang}" lang="${l}" title="${l === 'nl' ? 'Nederlands' : 'English'}">${l.toUpperCase()}</button>`).join('');
+  const card = (title, lede, body) => `<section class="card auth">
+    <div class="lang-switch card-switch auth-lang" role="group" aria-label="Taal / Language">${langs}</div>
+    <div><h1 class="auth-title"><span class="auth-logo" aria-hidden="true"></span><span>${esc(t(title))}</span></h1>${lede ? `<p class="lede">${lede}</p>` : ''}</div>
+    ${body}
+    <p class="privacy"><button type="button" class="linkish auth-privacy">${bt('privacy_link')}</button></p>
+  </section>`;
+  const said = `<p class="form-error" id="au-err" role="alert">${ui_auth.err ? esc(t(ui_auth.err)) : ''}</p>
+      ${ui_auth.msg ? `<p class="info" role="status">${esc(t(ui_auth.msg))}</p>` : ''}`;
+  if (v === 'verify') return card('verify_h', t('verify_p', esc(ui_auth.email)), `<form id="verify-form" novalidate>
+      ${said}
+      <button class="btn primary" type="submit">${bt('verify_go')}</button>
+      <span class="hint">${esc(t('verify_hint'))}</span>
+    </form>
+    <div class="auth-links">
+      <button type="button" class="linkish" id="verify-resend" data-action="verify-resend"${ui_auth.wait > 0 ? ' disabled' : ''}>${resendLabel()}</button>
+      ${ui_auth.fresh ? `<button type="button" class="linkish" id="verify-restart" data-action="verify-restart">${bt('verify_wrong')}</button>` : ''}
+      <button type="button" class="linkish" id="verify-logout" data-action="verify-logout">${bt('logout')}</button>
+    </div>`);
   const head = { login: ['auth_h'], signup: ['signup_h', 'signup_p'], reset: ['reset_h', 'reset_p'] }[v];
   const eye = `<button type="button" class="pw-eye" aria-pressed="false" aria-label="${esc(t('show_pw'))}" title="${esc(t('show_pw'))}">${ICON_EYE}${ICON_EYE_OFF}</button>`;
   const pw = v === 'reset' ? '' : `<label class="field"><span>${esc(t('password'))}</span><span class="pw-wrap"><input id="au-pw" name="password" type="password" autocomplete="${v === 'signup' ? 'new-password' : 'current-password'}" required>${eye}</span></label>`;
@@ -16386,32 +16536,26 @@ function authView() {
   const links = v === 'login'
     ? `<button type="button" class="linkish" data-action="auth-view" data-v="signup">${bt('to_signup')}</button><button type="button" class="linkish" data-action="auth-view" data-v="reset">${bt('forgot')}</button>`
     : `<button type="button" class="linkish" data-action="auth-view" data-v="login">${bt(v === 'signup' ? 'to_login' : 'back_login')}</button>`;
-  const langs = ['nl', 'en'].map(l => `<button type="button" data-lang="${l}" aria-pressed="${l === lang}" lang="${l}" title="${l === 'nl' ? 'Nederlands' : 'English'}">${l.toUpperCase()}</button>`).join('');
-  return `<section class="card auth">
-    <div class="lang-switch card-switch auth-lang" role="group" aria-label="Taal / Language">${langs}</div>
-    <div><h1 class="auth-title"><span class="auth-logo" aria-hidden="true"></span><span>${esc(t(head[0]))}</span></h1>${head[1] ? `<p class="lede">${esc(t(head[1]))}</p>` : ''}</div>
-    ${v === 'reset' ? '' : `<p class="auth-about"><span class="bi">${['nl', 'en'].map(l => `<span lang="${l}"${l === lang ? '' : ' class="off" aria-hidden="true"'}><strong>${esc(tIn(l, 'about_h'))}</strong><br>${esc(tIn(l, 'about_p'))}</span>`).join('')}</span></p>`}
+  return card(head[0], head[1] && esc(t(head[1])), `${v === 'reset' ? '' : `<p class="auth-about"><span class="bi">${['nl', 'en'].map(l => `<span lang="${l}"${l === lang ? '' : ' class="off" aria-hidden="true"'}><strong>${esc(tIn(l, 'about_h'))}</strong><br>${esc(tIn(l, 'about_p'))}</span>`).join('')}</span></p>`}
     <form id="auth-form" novalidate>
       <label class="field"><span>${esc(t('email'))}</span><input id="au-email" name="email" type="email" autocomplete="email" inputmode="email" required value="${esc(ui_auth.email)}"></label>
       ${pw}${pw2}
-      <p class="form-error" id="au-err" role="alert">${esc(ui_auth.err)}</p>
-      ${ui_auth.msg ? `<p class="info" role="status">${esc(ui_auth.msg)}</p>` : ''}
+      ${said}
       <button class="btn primary" type="submit" ${fb ? '' : 'disabled'}>${bt(submit)}</button>
     </form>
-    <div class="auth-links">${links}</div>
-    <p class="privacy"><button type="button" class="linkish auth-privacy">${bt('privacy_link')}</button></p>
-  </section>`;
+    <div class="auth-links">${links}</div>`);
 }
-function authErr(e) {
+function authErrKey(e) {
   const c = (e && e.code) || '';
-  if (/invalid-credential|wrong-password|user-not-found|invalid-login-credentials|missing-password/.test(c)) return t('ae_invalid');
-  if (c.includes('email-already-in-use')) return t('ae_inuse');
-  if (/invalid-email|missing-email/.test(c)) return t('ae_email');
-  if (c.includes('weak-password')) return t('ae_weak');
-  if (c.includes('too-many-requests')) return t('ae_many');
-  if (c.includes('network-request-failed')) return t('ae_net');
-  return t('ae_generic');
+  if (/invalid-credential|wrong-password|user-not-found|invalid-login-credentials|missing-password/.test(c)) return 'ae_invalid';
+  if (c.includes('email-already-in-use')) return 'ae_inuse';
+  if (/invalid-email|missing-email/.test(c)) return 'ae_email';
+  if (c.includes('weak-password')) return 'ae_weak';
+  if (c.includes('too-many-requests')) return 'ae_many';
+  if (c.includes('network-request-failed')) return 'ae_net';
+  return 'ae_generic';
 }
+const authErr = e => t(authErrKey(e));
 async function submitAuth(form) {
   if (!fb) return;
   const { A, auth } = fb, v = ui_auth.view;
@@ -16425,15 +16569,17 @@ async function submitAuth(form) {
     if (form.password.value !== form.password2.value) { err.textContent = t('err_pw_match'); return; }
   }
   const label = btn.textContent; btn.disabled = true; btn.textContent = t('busy');
+  if (v !== 'reset') ui_auth.via = v;
   try {
     if (v === 'login') await A.signInWithEmailAndPassword(auth, email, form.password.value);
     else if (v === 'signup') await A.createUserWithEmailAndPassword(auth, email, form.password.value);
     else {
       auth.languageCode = lang;
       await A.sendPasswordResetEmail(auth, email);
-      ui_auth.msg = t('reset_sent'); render();
+      ui_auth.msg = 'reset_sent'; render();
     }
   } catch (e) {
+    ui_auth.via = '';
     if (btn.isConnected) { err.textContent = authErr(e); btn.disabled = false; btn.textContent = label; }
     return;
   }

@@ -1,0 +1,7 @@
+{
+  "apiKey": "demo",
+  "authDomain": "demo-doelenboek.firebaseapp.com",
+  "projectId": "demo-doelenboek",
+  "appId": "demo",
+  "emulator": { "auth": "http://127.0.0.1:9099", "host": "127.0.0.1", "port": 8089 }
+}

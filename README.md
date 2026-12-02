@@ -23,4 +23,12 @@ Messages to users are written on the admin page, under `/admin/#berichten`. Each
 
 `firestore.rules` doesn't publish itself: after every change, paste it into the Firebase console (Firestore Database → Rules) and publish it, before deploying the pages that need it.
 
+Run the tests with `node --test "tests/*.test.mjs"` and `python -m unittest discover -s tests`.
+
+A new account first confirms its email address: the app keeps it on a confirm screen until the link in the email is clicked, and `firestore.rules` refuses what it tries to save until then. Accounts from before this was asked are let in as they are. The tests for this are in `tests/emulator/`: they check the real rules, and run the real app in a headless Chrome, against the local Firebase emulators. They need Chrome and `firebase-tools` (`npm install -g firebase-tools`, which needs Java), and nothing from the real Firebase project:
+
+```
+firebase emulators:exec --project demo-doelenboek --only auth,firestore "node --test tests/emulator/rules.test.mjs tests/emulator/confirm-email.test.mjs"
+```
+
 Preview locally with `python tools/serve.py`. The built-in goals are in `doelen/` (kleuter), `doelen-lager/` and `doelen-secundair/` (see its [README](doelen-secundair/README.md)), and the design files are in `src/design/` (see its [README](src/design/README.md)).
