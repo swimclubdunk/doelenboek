@@ -181,14 +181,18 @@ test('Uitloggen on the confirm screen goes back to the login form, and the accou
   await page.close();
 });
 
-test('the email is asked in the language of the screen, and its link leads back to the app', async () => {
-  const page = await browser.open(app.url), email = newEmail();
+/** The app at an address that is on Firebase's list of authorized domains: localhost is on the emulator's list,
+    as it is on the real one. The address the other tests use (app.url, with 127.0.0.1) is not, like the staging site. */
+const listed = () => app.url.replace('127.0.0.1', 'localhost');
+
+test("the email is asked in the language of the screen; from an address on Firebase's list its link holds the way back to the app", async () => {
+  const page = await browser.open(listed()), email = newEmail();
   const asked = await page.watch('accounts:sendOobCode');
   await createAccount(page, email);
   await page.until('the confirm screen', onConfirmScreen);
   await eventually('the email', async () => (await confirmationMails(email)).length === 1);
   assert.equal(asked[0].headers['x-firebase-locale'], 'nl');
-  assert.equal(new URL((await confirmationMails(email))[0].oobLink).searchParams.get('continueUrl'), app.url);
+  assert.equal(new URL((await confirmationMails(email))[0].oobLink).searchParams.get('continueUrl'), listed());
   await press(page, '.auth-lang [data-lang="en"]');
   await press(page, RESEND);
   await eventually('the second email', async () => (await confirmationMails(email)).length === 2);
@@ -201,7 +205,7 @@ const refusal = message => ({ status: 400, json: { error: { code: 400, message, 
 const shownError = () => document.querySelector('#verify-form .form-error').textContent;
 
 test('when Firebase refuses the way back to the app, the email is sent without it', async () => {
-  const page = await browser.open(app.url), email = newEmail();
+  const page = await browser.open(listed()), email = newEmail();
   const asked = await page.watch('accounts:sendOobCode', req => JSON.parse(req.body).continueUrl ? refusal('UNAUTHORIZED_DOMAIN') : null);
   await createAccount(page, email);
   await page.until('the confirm screen', onConfirmScreen);
@@ -209,6 +213,43 @@ test('when Firebase refuses the way back to the app, the email is sent without i
   assert.equal(new URL(mail.oobLink).searchParams.get('continueUrl'), null);
   assert.equal(asked.length, 2);
   assert.equal(await page.run(shownError), '');
+  await page.close();
+});
+
+/** Firebase as it really answers where it does not take the way back (the emulator takes any): it refuses the
+    request, counts it all the same, and turns down the one right after it as one too many. Seen on the staging
+    site on 2026-12-03, where for that reason no confirmation email ever left. */
+function noWayBack() {
+  let counted = false;
+  return req => {
+    if (counted) { counted = false; return refusal('TOO_MANY_ATTEMPTS_TRY_LATER'); }
+    if (JSON.parse(req.body).continueUrl) { counted = true; return refusal('UNAUTHORIZED_DOMAIN : Domain not allowlisted by project'); }
+    return null;
+  };
+}
+
+test("from an address that is not on Firebase's list, the email is asked for once, without a way back", async () => {
+  const page = await browser.open(app.url), email = newEmail();
+  const asked = await page.watch('accounts:sendOobCode', noWayBack());
+  await createAccount(page, email);
+  await page.until('the confirm screen', onConfirmScreen);
+  const [mail] = await eventually('the email', async () => { const m = await confirmationMails(email); return m.length && m; });
+  assert.equal(new URL(mail.oobLink).searchParams.get('continueUrl'), null);
+  assert.equal(asked.length, 1);
+  await page.close();
+});
+
+test('after Firebase refused the way back once, "send again" asks without it and the email arrives', async () => {
+  const page = await browser.open(listed()), email = newEmail();
+  const asked = await page.watch('accounts:sendOobCode', noWayBack());
+  await createAccount(page, email);
+  await page.until('the confirm screen', onConfirmScreen);
+  await eventually('the refused request and the one after it', () => asked.length === 2);
+  await sleep(500);   // time for the answers to reach the app
+  await press(page, RESEND);
+  const [mail] = await eventually('the email', async () => { const m = await confirmationMails(email); return m.length && m; });
+  assert.equal(new URL(mail.oobLink).searchParams.get('continueUrl'), null);
+  assert.equal(asked.length, 3);
   await page.close();
 });
 

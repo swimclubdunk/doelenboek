@@ -16434,14 +16434,24 @@ function watchConfirm() {
 }
 window.addEventListener('focus', lookConfirmed);
 document.addEventListener('visibilitychange', lookConfirmed);
+/* Whether the app runs at an address on Firebase's list of authorized domains: asked of Firebase itself, once. */
+let listed = null;
+function onFirebaseList() {
+  const emu = FIREBASE_CONFIG.emulator, at = emu ? emu.auth + '/identitytoolkit.googleapis.com' : 'https://identitytoolkit.googleapis.com';
+  return listed || (listed = fetch(`${at}/v1/projects?key=${encodeURIComponent(FIREBASE_CONFIG.apiKey)}`)
+    .then(r => r.json()).then(p => (p.authorizedDomains || []).includes(location.hostname)).catch(() => false));
+}
 /* The email comes in the language of the screen, and the page shown after the click links back to the app.
-   Firebase refuses that way back for an address that is not on its list of authorized domains; the email
-   matters more, so then it goes out without. */
+   That way back is only asked from an address on Firebase's list. From any other address Firebase refuses the
+   whole email and counts the refused request all the same, so that the next one right after it is turned down
+   as one too many and no email leaves at all: there the email is asked without a way back from the start. */
 async function sendConfirmEmail(user) {
   fb.auth.languageCode = lang;
+  if (!await onFirebaseList()) return fb.A.sendEmailVerification(user);
   try { await fb.A.sendEmailVerification(user, { url: location.origin + location.pathname }); }
   catch (e) {
     if (/too-many-requests|network-request-failed/.test((e && e.code) || '')) throw e;
+    listed = Promise.resolve(false);   // refused all the same: the next email, "send again" too, goes without
     await fb.A.sendEmailVerification(user);
   }
 }
