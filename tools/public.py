@@ -284,7 +284,7 @@ def head(lang, title, description, path, alternates, extra_ld, css):
 <meta name="theme-color" content="#725C4E">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/clarity-city-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
 <script>let t = 'light'; try {{ if (localStorage.getItem('doelenboek.theme') === 'dark') t = 'dark'; }} catch (e) {{}} document.documentElement.dataset.theme = t;</script>
 <style>
 {css}
